@@ -1,0 +1,17 @@
+# Hardware-enabling options kept together for easier review. Some values may
+# already be selected by kernel.config or dependencies; fragments make the
+# required target-hardware contract explicit.
+CONFIG_SATA_AHCI=y
+CONFIG_DRM_I915=y
+CONFIG_R8169=m
+CONFIG_ATH9K=m
+CONFIG_ATH9K_PCI=y
+CONFIG_SND_HDA_INTEL=y
+CONFIG_SND_HDA_CODEC_REALTEK=m
+CONFIG_SND_HDA_CODEC_HDMI=m
+CONFIG_USB_HID=y
+CONFIG_HID_GENERIC=y
+CONFIG_VFAT_FS=y
+CONFIG_NLS_CODEPAGE_437=y
+CONFIG_NLS_ISO8859_1=y
+CONFIG_OVERLAY_FS=y

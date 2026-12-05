@@ -1,0 +1,1 @@
+source "$BR2_EXTERNAL_RDPLINUX_PATH/package/freerdp3/Config.in"

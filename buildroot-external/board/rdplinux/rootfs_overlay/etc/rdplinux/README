@@ -1,0 +1,4 @@
+This directory contains build-time defaults.
+
+Runtime overrides belong on the FAT32 CONFIG partition mounted at /config.
+Do not store secrets in the git repository or in publicly released images.

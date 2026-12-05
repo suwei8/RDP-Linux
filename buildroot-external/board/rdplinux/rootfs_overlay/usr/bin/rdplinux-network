@@ -1,0 +1,100 @@
+#!/bin/sh
+# Minimal wired/wireless network setup without NetworkManager.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+usage() {
+    echo "Usage: $0 up|down" >&2
+    exit 1
+}
+
+first_ethernet() {
+    for path in /sys/class/net/*; do
+        name=${path##*/}
+        [ "$name" = "lo" ] && continue
+        [ -d "$path/wireless" ] && continue
+        case "$name" in
+            eth*|en*) printf '%s\n' "$name"; return 0 ;;
+        esac
+    done
+    return 1
+}
+
+first_wireless() {
+    for path in /sys/class/net/*; do
+        name=${path##*/}
+        if [ -d "$path/wireless" ]; then
+            printf '%s\n' "$name"
+            return 0
+        fi
+        case "$name" in
+            wlan*|wl*) printf '%s\n' "$name"; return 0 ;;
+        esac
+    done
+    return 1
+}
+
+dhcp() {
+    iface=$1
+    udhcpc -i "$iface" -n -q -t 6 >/dev/null 2>&1
+}
+
+stop_all() {
+    killall udhcpc 2>/dev/null || true
+    killall wpa_supplicant 2>/dev/null || true
+}
+
+wifi_config() {
+    if [ -r /config/wpa_supplicant.conf ]; then
+        cp /config/wpa_supplicant.conf /tmp/wpa_supplicant.conf
+        return 0
+    fi
+
+    [ -n "$WIFI_SSID" ] || return 1
+
+    # Suitable for ordinary WPA-PSK networks. Complex enterprise networks
+    # should provide a complete wpa_supplicant.conf on the CONFIG partition.
+    cat > /tmp/wpa_supplicant.conf <<EOF
+ctrl_interface=/run/wpa_supplicant
+update_config=0
+network={
+    ssid="$WIFI_SSID"
+    psk="$WIFI_PSK"
+    key_mgmt=WPA-PSK
+}
+EOF
+    return 0
+}
+
+up() {
+    stop_all
+
+    ETH=$(first_ethernet 2>/dev/null || true)
+    if [ -n "$ETH" ]; then
+        ip link set "$ETH" up 2>/dev/null || true
+        if dhcp "$ETH"; then
+            echo "Wired network online on $ETH"
+            return 0
+        fi
+    fi
+
+    WIFI=$(first_wireless 2>/dev/null || true)
+    if [ -n "$WIFI" ] && wifi_config; then
+        mkdir -p /run/wpa_supplicant
+        ip link set "$WIFI" up 2>/dev/null || true
+        wpa_supplicant -B -i "$WIFI" -c /tmp/wpa_supplicant.conf >/tmp/wpa_supplicant.log 2>&1 || true
+        sleep 3
+        if dhcp "$WIFI"; then
+            echo "Wireless network online on $WIFI"
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+case "${1:-}" in
+    up) up ;;
+    down) stop_all ;;
+    *) usage ;;
+esac

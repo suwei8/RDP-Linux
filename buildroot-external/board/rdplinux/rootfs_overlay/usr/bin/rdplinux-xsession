@@ -1,0 +1,38 @@
+#!/bin/sh
+# Executed by xinit as the sole graphical client.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if command -v xsetroot >/dev/null 2>&1; then
+    xsetroot -solid black 2>/dev/null || true
+fi
+
+CLIENT=""
+if command -v xfreerdp >/dev/null 2>&1; then
+    CLIENT=xfreerdp
+elif command -v xfreerdp3 >/dev/null 2>&1; then
+    CLIENT=xfreerdp3
+else
+    echo 'No FreeRDP X11 client found.' >&2
+    exit 1
+fi
+
+CERT_MODE=${RDP_CERT_MODE:-tofu}
+NETWORK_TYPE=${RDP_NETWORK_TYPE:-auto}
+
+set -- "/v:$RDP_SERVER" "/cert:$CERT_MODE" "/network:$NETWORK_TYPE" "/f"
+
+[ -n "$RDP_USERNAME" ] && set -- "$@" "/u:$RDP_USERNAME"
+[ "${RDP_SOUND:-1}" = "1" ] && set -- "$@" "/sound:sys:alsa"
+[ "${RDP_CLIPBOARD:-1}" = "1" ] && set -- "$@" "/clipboard"
+[ "${RDP_DYNAMIC_RESOLUTION:-1}" = "1" ] && set -- "$@" "/dynamic-resolution"
+
+# RDP_EXTRA_ARGS is intentionally word-split so advanced users can provide
+# several FreeRDP options in the configuration file.
+# shellcheck disable=SC2086
+if [ -n "$RDP_PASSWORD" ]; then
+    printf '%s\n' "$RDP_PASSWORD" | exec "$CLIENT" "$@" /from-stdin:force $RDP_EXTRA_ARGS
+else
+    exec "$CLIENT" "$@" $RDP_EXTRA_ARGS
+fi

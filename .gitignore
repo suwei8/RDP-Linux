@@ -1,0 +1,18 @@
+# Build artifacts
+.build/
+dist/
+output/
+
+# Local secrets and runtime configuration
+.env
+*.secret
+secrets/
+wpa_supplicant.conf
+
+# Editor/OS noise
+*~
+*.swp
+.DS_Store
+
+# Agent runtime metadata
+.agent-bridge/

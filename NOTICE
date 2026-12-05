@@ -1,0 +1,11 @@
+RDP-Linux
+
+This project includes Buildroot packaging logic for FreeRDP 3 adapted from
+thinRoot (https://github.com/jens-maus/thinRoot), which is distributed under
+the Apache License, Version 2.0.
+
+thinRoot copyright belongs to Jens Maus and contributors.
+
+RDP-Linux also uses Buildroot, the Linux kernel, FreeRDP, Xorg, BusyBox,
+ALSA, and other open-source components. Those components retain their own
+upstream licenses.

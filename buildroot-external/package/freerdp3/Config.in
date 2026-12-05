@@ -1,0 +1,69 @@
+# Adapted from the Apache-2.0 licensed thinRoot project.
+config BR2_PACKAGE_FREERDP3
+	bool "freerdp3"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_USE_WCHAR
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_USE_MMU
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+	select BR2_PACKAGE_OPENSSL
+	select BR2_PACKAGE_LIBOPENSSL_ENABLE_RC4 if BR2_PACKAGE_LIBOPENSSL
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_LIBGLIB2
+	help
+	  FreeRDP 3.x remote desktop client libraries and tools.
+
+if BR2_PACKAGE_FREERDP3
+
+config BR2_PACKAGE_FREERDP3_GSTREAMER1
+	bool "gstreamer support"
+	depends on BR2_PACKAGE_GSTREAMER1
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_GST1_PLUGINS_BASE
+	select BR2_PACKAGE_GST1_PLUGINS_BASE_PLUGIN_APP
+	select BR2_PACKAGE_XLIB_LIBXRANDR
+
+config BR2_PACKAGE_FREERDP3_VAAPI
+	bool "VAAPI H.264 decoding"
+	depends on BR2_PACKAGE_FFMPEG
+	select BR2_PACKAGE_LIBVA
+
+config BR2_PACKAGE_FREERDP3_SERVER
+	bool "server"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXDAMAGE
+	select BR2_PACKAGE_XLIB_LIBXEXT
+	select BR2_PACKAGE_XLIB_LIBXFIXES
+
+config BR2_PACKAGE_FREERDP3_CLIENT_X11
+	bool "X11 client"
+	default y
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXEXT
+
+comment "server and X11 client need X.Org"
+	depends on !BR2_PACKAGE_XORG7
+
+config BR2_PACKAGE_FREERDP3_CLIENT_WL
+	bool "wayland client"
+	depends on BR2_PACKAGE_WAYLAND
+	select BR2_PACKAGE_LIBXKBCOMMON
+
+config BR2_PACKAGE_FREERDP3_RDPECAM
+	bool "RDPECAM camera redirection"
+	depends on BR2_PACKAGE_LIBUSB
+	depends on BR2_PACKAGE_LIBV4L
+
+config BR2_PACKAGE_FREERDP3_FUSE
+	bool "FUSE clipboard file copy support"
+	depends on BR2_PACKAGE_LIBFUSE3
+
+endif
+
+comment "freerdp3 needs wchar, dynamic libraries, threads and C++"
+	depends on BR2_TOOLCHAIN_HAS_SYNC_4
+	depends on !BR2_USE_WCHAR || BR2_STATIC_LIBS \
+		|| !BR2_TOOLCHAIN_HAS_THREADS || !BR2_INSTALL_LIBSTDCPP

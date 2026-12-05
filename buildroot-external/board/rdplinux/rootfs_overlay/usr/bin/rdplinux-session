@@ -1,0 +1,108 @@
+#!/bin/sh
+# RDP-Linux kiosk session supervisor.
+# This intentionally runs on tty1 and keeps restarting the graphical session
+# after network interruptions or RDP disconnects.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+log() {
+    printf '%s\n' "$*"
+}
+
+load_config() {
+    RDP_SERVER=""
+    RDP_USERNAME=""
+    RDP_CERT_MODE="tofu"
+    RDP_NETWORK_TYPE="auto"
+    RDP_SOUND=1
+    RDP_CLIPBOARD=1
+    RDP_DYNAMIC_RESOLUTION=1
+    RDP_EXTRA_ARGS=""
+    WIFI_SSID=""
+    WIFI_PSK=""
+    RDP_PASSWORD=""
+
+    [ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
+    [ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
+
+    export RDP_SERVER RDP_USERNAME RDP_CERT_MODE RDP_NETWORK_TYPE
+    export RDP_SOUND RDP_CLIPBOARD RDP_DYNAMIC_RESOLUTION RDP_EXTRA_ARGS
+    export WIFI_SSID WIFI_PSK
+}
+
+read_password_if_needed() {
+    if [ -n "$RDP_PASSWORD" ]; then
+        export RDP_PASSWORD
+        return 0
+    fi
+
+    printf '\nWindows password for %s (input hidden): ' "${RDP_USERNAME:-user}"
+    stty -echo 2>/dev/null || true
+    read -r RDP_PASSWORD
+    stty echo 2>/dev/null || true
+    printf '\n'
+    export RDP_PASSWORD
+}
+
+wait_for_enter() {
+    printf 'Press Enter to retry, or type sh and press Enter for a maintenance shell: '
+    read -r answer
+    if [ "$answer" = "sh" ]; then
+        /bin/sh
+    fi
+}
+
+while true; do
+    clear 2>/dev/null || true
+    cat <<'EOF'
+ ____  ____  ____  _     _
+|  _ \|  _ \|  _ \| |   (_)_ __  _   ___  __
+| |_) | | | | |_) | |   | | '_ \| | | \ \/ /
+|  _ <| |_| |  __/| |___| | | | | |_| |>  <
+|_| \_\____/|_|   |_____|_|_| |_|\__,_/_/\_\
+
+EOF
+
+    /usr/bin/rdplinux-mount-config || true
+    load_config
+
+    log "Configuring network..."
+    if ! /usr/bin/rdplinux-network up; then
+        log ''
+        log 'No network connection is available.'
+        log 'Edit rdplinux.conf or wpa_supplicant.conf on the CONFIG partition.'
+        wait_for_enter
+        continue
+    fi
+
+    if [ -z "$RDP_SERVER" ] || [ "$RDP_SERVER" = "replace-me.example.invalid:3389" ]; then
+        log ''
+        log 'RDP_SERVER is not configured.'
+        log 'Edit rdplinux.conf on the CONFIG partition and reboot or retry.'
+        wait_for_enter
+        continue
+    fi
+
+    # TLS certificate validation depends on a sane clock. Failure here is not
+    # fatal because the target network may block NTP.
+    if command -v ntpd >/dev/null 2>&1; then
+        ntpd -q -p pool.ntp.org >/dev/null 2>&1 || true
+    fi
+
+    read_password_if_needed
+
+    log ''
+    log "Starting RDP connection to $RDP_SERVER ..."
+    log 'The session restarts automatically if the connection exits.'
+
+    xinit /usr/bin/rdplinux-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp \
+        > /tmp/rdplinux-xinit.log 2>&1
+    status=$?
+
+    unset RDP_PASSWORD
+    clear 2>/dev/null || true
+    log "RDP session exited with status $status."
+    log 'Recent xinit output is available in /tmp/rdplinux-xinit.log.'
+    wait_for_enter
+done

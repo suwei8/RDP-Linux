@@ -1,0 +1,25 @@
+#!/bin/sh
+# Start the kiosk session last. It owns tty1; tty2 remains a maintenance getty.
+
+case "$1" in
+  start)
+    printf 'Starting RDP-Linux session manager...\n'
+    /usr/bin/rdplinux-session < /dev/tty1 > /dev/tty1 2>&1 &
+    ;;
+  stop)
+    killall xinit 2>/dev/null || true
+    killall Xorg 2>/dev/null || true
+    killall xfreerdp 2>/dev/null || true
+    killall xfreerdp3 2>/dev/null || true
+    ;;
+  restart|reload)
+    "$0" stop
+    sleep 1
+    "$0" start
+    ;;
+  *)
+    echo "Usage: $0 {start|stop|restart}" >&2
+    exit 1
+    ;;
+esac
+exit 0

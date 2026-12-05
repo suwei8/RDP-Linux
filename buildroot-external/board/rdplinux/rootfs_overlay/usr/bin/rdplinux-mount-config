@@ -1,0 +1,35 @@
+#!/bin/sh
+# Mount the FAT32 CONFIG partition. The fixed PARTUUID comes from
+# genimage-bios.cfg; the device scan is a fallback for development images.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+PARTUUID=52445031-01
+
+mkdir -p /config
+
+if grep -q ' /config ' /proc/mounts; then
+    exit 0
+fi
+
+try_mount() {
+    dev=$1
+    [ -b "$dev" ] || return 1
+    mount -t vfat -o rw,noatime "$dev" /config 2>/dev/null
+}
+
+if [ -e "/dev/disk/by-partuuid/$PARTUUID" ]; then
+    try_mount "/dev/disk/by-partuuid/$PARTUUID" && exit 0
+fi
+
+# Fallback: inspect common first partitions. This is deliberately conservative;
+# only devices containing rdplinux.conf or looking like a small vfat partition
+# are accepted.
+for dev in /dev/sd[a-z]1 /dev/mmcblk[0-9]p1 /dev/nvme[0-9]n[0-9]p1; do
+    [ -b "$dev" ] || continue
+    if try_mount "$dev"; then
+        [ -e /config/rdplinux.conf ] && exit 0
+        umount /config 2>/dev/null || true
+    fi
+done
+
+exit 1

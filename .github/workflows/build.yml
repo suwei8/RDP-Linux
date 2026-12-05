@@ -1,0 +1,98 @@
+name: Build RDP-Linux
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rdplinux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build x86_64 BIOS image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    env:
+      RDPLINUX_RDP_SERVER: ${{ secrets.RDPLINUX_RDP_SERVER }}
+      RDPLINUX_RDP_USERNAME: ${{ secrets.RDPLINUX_RDP_USERNAME }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Buildroot host dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gcc g++ make patch gzip bzip2 xz-utils \
+            perl tar cpio unzip rsync file bc wget curl \
+            python3 bison flex gettext pkg-config \
+            libncurses-dev libssl-dev libelf-dev \
+            cmake ninja-build git ca-certificates
+
+      - name: Cache Buildroot downloads
+        uses: actions/cache@v4
+        with:
+          path: .build/dl
+          key: rdplinux-dl-${{ hashFiles('.buildroot-version', 'buildroot-external/configs/rdplinux_x86_64_defconfig') }}
+          restore-keys: |
+            rdplinux-dl-
+
+      - name: Cache Buildroot ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: rdplinux-ccache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            rdplinux-ccache-${{ runner.os }}-
+
+      - name: Validate shell scripts
+        run: |
+          sh -n scripts/*.sh
+          sh -n buildroot-external/board/rdplinux/post-build.sh
+          for f in buildroot-external/board/rdplinux/rootfs_overlay/usr/bin/*                    buildroot-external/board/rdplinux/rootfs_overlay/etc/init.d/S99rdplinux; do
+            sh -n "$f"
+          done
+
+      - name: Load RDP-Linux defconfig
+        run: ./scripts/build.sh setup
+
+      - name: Build image
+        run: ./scripts/build.sh build
+
+      - name: Resolve release version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package image
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/package-release.sh
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdplinux-${{ steps.version.outputs.version }}-x86_64-bios
+          path: dist/*
+          compression-level: 0
+
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
