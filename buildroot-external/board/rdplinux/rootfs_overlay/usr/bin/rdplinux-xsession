@@ -8,6 +8,21 @@ if command -v xsetroot >/dev/null 2>&1; then
     xsetroot -solid black 2>/dev/null || true
 fi
 
+# A very small EWMH-capable window manager is still useful even in a
+# single-application kiosk: modern xfreerdp uses EWMH fullscreen hints.
+if command -v evilwm >/dev/null 2>&1; then
+    evilwm >/tmp/evilwm.log 2>&1 &
+fi
+
+# Try to unmute the common laptop outputs. Exact control names differ between
+# machines, so every command is best-effort.
+if command -v amixer >/dev/null 2>&1; then
+    amixer -q sset Master unmute 80% >/dev/null 2>&1 || true
+    amixer -q sset PCM unmute 80% >/dev/null 2>&1 || true
+    amixer -q sset Speaker unmute 80% >/dev/null 2>&1 || true
+    amixer -q sset Headphone unmute 80% >/dev/null 2>&1 || true
+fi
+
 CLIENT=""
 if command -v xfreerdp >/dev/null 2>&1; then
     CLIENT=xfreerdp
