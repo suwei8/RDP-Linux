@@ -96,13 +96,23 @@ EOF
     log "Starting RDP connection to $RDP_SERVER ..."
     log 'The session restarts automatically if the connection exits.'
 
-    xinit /usr/bin/rdplinux-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp \
-        > /tmp/rdplinux-xinit.log 2>&1
-    status=$?
+    rm -f /tmp/rdplinux-xinit.status /tmp/rdplinux-xinit.log
+    if [ -c /dev/ttyS0 ]; then
+        {
+            xinit /usr/bin/rdplinux-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp 2>&1
+            echo $? > /tmp/rdplinux-xinit.status
+        } | tee /tmp/rdplinux-xinit.log /dev/ttyS0 >/dev/null
+        status=$(cat /tmp/rdplinux-xinit.status 2>/dev/null || echo 1)
+    else
+        xinit /usr/bin/rdplinux-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp \
+            > /tmp/rdplinux-xinit.log 2>&1
+        status=$?
+    fi
 
     unset RDP_PASSWORD
     clear 2>/dev/null || true
     log "RDP session exited with status $status."
-    log 'Recent xinit output is available in /tmp/rdplinux-xinit.log.'
+    log 'Recent xinit output:'
+    [ -r /tmp/rdplinux-xinit.log ] && tail -n 20 /tmp/rdplinux-xinit.log 2>/dev/null || true
     wait_for_enter
 done

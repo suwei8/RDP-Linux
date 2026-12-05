@@ -37,7 +37,8 @@ jobs:
             perl tar cpio unzip rsync file bc wget curl \
             python3 bison flex gettext pkg-config \
             libncurses-dev libssl-dev libelf-dev \
-            cmake ninja-build git ca-certificates
+            cmake ninja-build git ca-certificates \
+            qemu-system-x86 qemu-utils mtools
 
       - name: Cache Buildroot downloads
         uses: actions/cache@v4
@@ -58,6 +59,7 @@ jobs:
       - name: Validate shell scripts
         run: |
           sh -n scripts/*.sh
+          python3 -m py_compile scripts/qemu-smoke.py
           sh -n buildroot-external/board/rdplinux/post-build.sh
           for f in buildroot-external/board/rdplinux/rootfs_overlay/usr/bin/*                    buildroot-external/board/rdplinux/rootfs_overlay/etc/init.d/S99rdplinux; do
             sh -n "$f"
@@ -68,6 +70,16 @@ jobs:
 
       - name: Build image
         run: ./scripts/build.sh build
+
+      - name: Boot image in QEMU
+        run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke --timeout 240 --mcopy /usr/bin/mcopy
+
+      - name: Upload QEMU smoke test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdplinux-qemu-smoke-${{ github.sha }}
+          path: .build/qemu-smoke/*
 
       - name: Resolve release version
         id: version
