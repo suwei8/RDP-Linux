@@ -10,6 +10,7 @@ BR_DIR="$BUILD_ROOT/buildroot-$VERSION"
 OUT_DIR=${RDPLINUX_OUTPUT_DIR:-$BUILD_ROOT/output}
 DL_DIR=${BR2_DL_DIR:-$BUILD_ROOT/dl}
 EXTERNAL="$ROOT_DIR/buildroot-external"
+DEFCONFIG=${RDPLINUX_DEFCONFIG:-rdplinux_x86_64_defconfig}
 
 usage() {
     cat <<EOF
@@ -28,6 +29,7 @@ Commands:
 Environment:
   RDPLINUX_BUILD_ROOT   build workspace, default .build
   RDPLINUX_OUTPUT_DIR   Buildroot output directory, default .build/output
+  RDPLINUX_DEFCONFIG    defconfig name, default rdplinux_x86_64_defconfig
   BR2_DL_DIR            download cache, default .build/dl
 EOF
 }
@@ -72,7 +74,7 @@ download_buildroot() {
 setup() {
     download_buildroot
     mkdir -p "$OUT_DIR"
-    make -C "$BR_DIR" O="$OUT_DIR" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL_DIR" rdplinux_x86_64_defconfig
+    make -C "$BR_DIR" O="$OUT_DIR" BR2_EXTERNAL="$EXTERNAL" BR2_DL_DIR="$DL_DIR" "$DEFCONFIG"
 }
 
 build() {

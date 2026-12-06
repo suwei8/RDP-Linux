@@ -46,8 +46,11 @@ read_password_if_needed() {
 }
 
 wait_for_enter() {
-    printf 'Press Enter to retry, or type sh and press Enter for a maintenance shell: '
+    printf 'Press Enter to retry, type menu for the mode menu, or type sh for a maintenance shell: '
     read -r answer
+    if [ "$answer" = "menu" ]; then
+        exit 0
+    fi
     if [ "$answer" = "sh" ]; then
         /bin/sh
     fi

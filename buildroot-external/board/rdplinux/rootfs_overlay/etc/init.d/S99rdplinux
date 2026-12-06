@@ -5,9 +5,9 @@ case "$1" in
   start)
     printf 'Starting RDP-Linux session manager...\n'
     if [ -c /dev/ttyS0 ]; then
-      /usr/bin/rdplinux-session < /dev/tty1 2>&1 | tee /dev/tty1 /dev/ttyS0 >/dev/null 2>&1 &
+      /usr/bin/rdplinux-menu < /dev/tty1 2>&1 | tee /dev/tty1 /dev/ttyS0 >/dev/null 2>&1 &
     else
-      /usr/bin/rdplinux-session < /dev/tty1 > /dev/tty1 2>&1 &
+      /usr/bin/rdplinux-menu < /dev/tty1 > /dev/tty1 2>&1 &
     fi
     ;;
   stop)

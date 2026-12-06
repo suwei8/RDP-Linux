@@ -1,0 +1,8 @@
+config BR2_PACKAGE_FIREFOX_BIN
+	bool "firefox-bin"
+	depends on BR2_x86_64
+	depends on BR2_PACKAGE_XORG7
+	depends on BR2_PACKAGE_LIBGTK3
+	depends on BR2_PACKAGE_DBUS
+	help
+	  Official Mozilla Firefox ESR x86_64 binary for kiosk mode.

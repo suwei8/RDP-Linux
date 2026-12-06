@@ -25,6 +25,9 @@ cat > "$CONFIG_SRC/rdplinux.conf" <<EOF
 # Edit this file on the CONFIG partition after writing the USB image.
 # Do not publish a real RDP password in a public image or repository.
 
+RDPLINUX_MODE=${RDPLINUX_MODE:-rdp}
+RDPLINUX_MENU_TIMEOUT=${RDPLINUX_MENU_TIMEOUT:-10}
+WEB_KIOSK_URL=${RDPLINUX_WEB_KIOSK_URL:-https://k2-lot.hhwpxh.com}
 RDP_SERVER=${RDPLINUX_RDP_SERVER:-replace-me.example.invalid:3389}
 RDP_USERNAME=${RDPLINUX_RDP_USERNAME:-}
 RDP_CERT_MODE=${RDPLINUX_RDP_CERT_MODE:-tofu}

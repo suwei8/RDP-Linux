@@ -3,6 +3,7 @@
 ## Important commands
 
 - Initialize Buildroot: `./scripts/build.sh setup`
+- Initialize the workstation experiment: `RDPLINUX_DEFCONFIG=rdplinux_workstation_x86_64_defconfig ./scripts/build.sh setup`
 - Build image: `./scripts/build.sh build`
 - Package release artifact: `RELEASE_VERSION=dev ./scripts/package-release.sh`
 - Inspect paths: `./scripts/build.sh shell`

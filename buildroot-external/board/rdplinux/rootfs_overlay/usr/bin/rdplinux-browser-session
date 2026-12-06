@@ -1,0 +1,64 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+load_config() {
+    WEB_KIOSK_URL=https://k2-lot.hhwpxh.com
+    WIFI_SSID=""
+    WIFI_PSK=""
+    [ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
+    [ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
+    export WEB_KIOSK_URL WIFI_SSID WIFI_PSK
+}
+
+wait_for_enter() {
+    printf 'Press Enter to retry, type menu for the mode menu, or type sh for a maintenance shell: '
+    read -r answer
+    if [ "$answer" = "menu" ]; then
+        exit 0
+    fi
+    if [ "$answer" = "sh" ]; then
+        /bin/sh
+    fi
+}
+
+while true; do
+    clear 2>/dev/null || true
+    /usr/bin/rdplinux-mount-config 2>/dev/null || true
+    load_config
+
+    echo 'Configuring network for web kiosk...'
+    if ! /usr/bin/rdplinux-network up; then
+        echo ''
+        echo 'No network connection is available.'
+        echo 'Edit rdplinux.conf or wpa_supplicant.conf on the CONFIG partition.'
+        wait_for_enter
+        continue
+    fi
+
+    if command -v ntpd >/dev/null 2>&1; then
+        ntpd -q -p pool.ntp.org >/dev/null 2>&1 || true
+    fi
+
+    echo ''
+    echo "Starting web kiosk: $WEB_KIOSK_URL"
+
+    rm -f /tmp/rdplinux-browser-xinit.status /tmp/rdplinux-browser-xinit.log
+    if [ -c /dev/ttyS0 ]; then
+        {
+            xinit /usr/bin/rdplinux-browser-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp -ac 2>&1
+            echo $? > /tmp/rdplinux-browser-xinit.status
+        } | tee /tmp/rdplinux-browser-xinit.log /dev/ttyS0 >/dev/null
+        status=$(cat /tmp/rdplinux-browser-xinit.status 2>/dev/null || echo 1)
+    else
+        xinit /usr/bin/rdplinux-browser-xsession -- /usr/bin/Xorg :0 vt1 -nolisten tcp -ac \
+            > /tmp/rdplinux-browser-xinit.log 2>&1
+        status=$?
+    fi
+
+    clear 2>/dev/null || true
+    echo "Browser session exited with status $status."
+    echo 'Recent browser output:'
+    [ -r /tmp/rdplinux-browser-xinit.log ] && tail -n 20 /tmp/rdplinux-browser-xinit.log 2>/dev/null || true
+    wait_for_enter
+done

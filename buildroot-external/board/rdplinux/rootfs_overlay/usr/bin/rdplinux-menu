@@ -1,0 +1,44 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+while true; do
+    clear 2>/dev/null || true
+    /usr/bin/rdplinux-mount-config 2>/dev/null || true
+
+    RDPLINUX_MODE=rdp
+    RDPLINUX_MENU_TIMEOUT=10
+    [ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
+    [ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
+
+    cat <<'MENU'
+RDP-Linux Workstation
+
+  1. RDP remote desktop
+  2. Web kiosk
+  3. Terminal / maintenance
+
+MENU
+    printf 'Select 1-3, or press Enter for the configured default (%s): ' "$RDPLINUX_MODE"
+
+    choice=""
+    read -t "$RDPLINUX_MENU_TIMEOUT" -r choice 2>/dev/null || choice=""
+    [ -n "$choice" ] || choice=$RDPLINUX_MODE
+
+    case "$choice" in
+        1|rdp|RDP)
+            /usr/bin/rdplinux-session
+            ;;
+        2|web|browser)
+            /usr/bin/rdplinux-browser-session
+            ;;
+        3|sh|shell|terminal)
+            printf '\nEntering maintenance shell. Type exit to return to this menu.\n\n'
+            /bin/sh
+            ;;
+        *)
+            printf '\nUnknown selection: %s\n' "$choice"
+            sleep 2
+            ;;
+    esac
+done

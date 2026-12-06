@@ -25,12 +25,15 @@ def read_partition_offset(image):
     raise RuntimeError('no FAT configuration partition found in image')
 
 
-def inject_test_config(image, mcopy):
+def inject_test_config(image, mcopy, mode):
     offset = read_partition_offset(image)
     directory = os.path.dirname(image)
     config = os.path.join(directory, 'rdplinux-qemu.conf')
     with open(config, 'w', encoding='utf-8') as f:
-        f.write('''RDP_SERVER=127.0.0.1:1
+        f.write(f'''RDPLINUX_MODE={mode}
+RDPLINUX_MENU_TIMEOUT=1
+WEB_KIOSK_URL=https://k2-lot.hhwpxh.com
+RDP_SERVER=127.0.0.1:1
 RDP_USERNAME=sw
 RDP_CERT_MODE=tofu
 RDP_NETWORK_TYPE=auto
@@ -144,6 +147,7 @@ def main():
     parser.add_argument('--memory', type=int, default=768)
     parser.add_argument('--attach', choices=('usb', 'ide'), default='usb')
     parser.add_argument('--mcopy', default='mcopy')
+    parser.add_argument('--mode', choices=('rdp', 'web', 'terminal'), default='rdp')
     parser.add_argument('--no-test-config', action='store_true')
     args = parser.parse_args()
 
@@ -154,7 +158,7 @@ def main():
     shutil.copyfile(source, test_image)
 
     if not args.no_test_config:
-        inject_test_config(test_image, args.mcopy)
+        inject_test_config(test_image, args.mcopy, args.mode)
 
     qmp_path = os.path.join(outdir, 'qmp.sock')
     serial_path = os.path.join(outdir, 'serial.log')
@@ -201,12 +205,31 @@ def main():
         started_at = None
         fatal_patterns = (
             'No FreeRDP X11 client found',
+            'Firefox kiosk browser is not installed',
+            'error while loading shared libraries',
+            'XPCOMGlueLoad error',
+            "Couldn't load XPCOM",
             'xinit: giving up',
             'xinit: unable to connect to X server',
             '(EE) no screens found',
             '(EE) No devices detected',
             'Kernel panic',
         )
+        if args.mode == 'web':
+            startup_pattern = 'Starting Firefox kiosk browser'
+            exit_pattern = 'Browser session exited with status'
+            startup_description = 'workstation reached xinit/Firefox startup'
+            hold_seconds = 30
+        elif args.mode == 'terminal':
+            startup_pattern = 'Entering maintenance shell'
+            exit_pattern = '__terminal_mode_has_no_exit_marker__'
+            startup_description = 'workstation reached terminal mode'
+            hold_seconds = 5
+        else:
+            startup_pattern = 'Starting RDP connection to 127.0.0.1:1'
+            exit_pattern = 'RDP session exited with status'
+            startup_description = 'kiosk reached xinit/FreeRDP startup'
+            hold_seconds = 20
 
         while time.time() - start < args.timeout:
             elapsed = time.time() - start
@@ -218,20 +241,22 @@ def main():
                     print(f'fatal pattern found: {pattern}', flush=True)
                     raise RuntimeError(pattern)
 
-            if 'Starting RDP connection to 127.0.0.1:1' in serial and started_at is None:
+            if startup_pattern in serial and started_at is None:
                 started_at = time.time()
-                print('kiosk reached xinit/FreeRDP startup', flush=True)
+                print(startup_description, flush=True)
 
-            if 'RDP session exited with status' in serial:
-                if 'freerdp' in serial.lower():
+            if exit_pattern in serial:
+                if args.mode == 'rdp' and 'freerdp' in serial.lower():
                     print('xinit exited after FreeRDP executed; no fatal startup pattern detected', flush=True)
                     exit_code = 0
+                elif args.mode == 'web':
+                    print('browser session exited before the required stability interval', flush=True)
                 else:
-                    print('xinit exited before any FreeRDP client output was observed', flush=True)
+                    print('xinit exited before any client output was observed', flush=True)
                 break
 
-            if started_at is not None and time.time() - started_at >= 20:
-                print('FreeRDP startup remained active for 20 seconds', flush=True)
+            if started_at is not None and time.time() - started_at >= hold_seconds:
+                print(f'{args.mode} startup remained active for {hold_seconds} seconds', flush=True)
                 exit_code = 0
                 break
 
@@ -254,7 +279,7 @@ def main():
             time.sleep(1)
 
         if started_at is None and exit_code != 0:
-            print('did not reach FreeRDP startup before timeout', flush=True)
+            print(f'did not reach {args.mode} client startup before timeout', flush=True)
 
     except Exception as exc:
         print('smoke test error:', exc, flush=True)

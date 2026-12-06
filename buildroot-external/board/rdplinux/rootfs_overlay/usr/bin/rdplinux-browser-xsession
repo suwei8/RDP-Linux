@@ -1,0 +1,34 @@
+#!/bin/sh
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+if command -v xsetroot >/dev/null 2>&1; then
+    xsetroot -solid black 2>/dev/null || true
+fi
+
+if command -v evilwm >/dev/null 2>&1; then
+    evilwm >/tmp/evilwm-browser.log 2>&1 &
+fi
+
+if [ ! -x /opt/firefox/firefox ]; then
+    echo 'Firefox kiosk browser is not installed.' >&2
+    exit 1
+fi
+
+URL=${WEB_KIOSK_URL:-https://k2-lot.hhwpxh.com}
+PROFILE=/home/kiosk/.mozilla/firefox/kiosk
+mkdir -p "$PROFILE" 2>/dev/null || true
+chown kiosk:kiosk /home/kiosk 2>/dev/null || true
+chown -R kiosk:kiosk /home/kiosk/.mozilla 2>/dev/null || true
+printf '%s' "$URL" > /tmp/web-kiosk-url
+chmod 0644 /tmp/web-kiosk-url 2>/dev/null || true
+
+export DISPLAY=:0
+
+echo "Starting Firefox kiosk browser"
+
+if id kiosk >/dev/null 2>&1; then
+    exec su kiosk -c 'exec /opt/firefox/firefox --profile /home/kiosk/.mozilla/firefox/kiosk --kiosk "$(cat /tmp/web-kiosk-url)"'
+fi
+
+exec /opt/firefox/firefox --profile "$PROFILE" --kiosk "$URL"

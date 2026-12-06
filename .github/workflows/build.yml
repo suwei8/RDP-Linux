@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - workstation-experiment
     tags:
       - 'v*'
   workflow_dispatch:
@@ -22,6 +23,8 @@ jobs:
     timeout-minutes: 360
 
     env:
+      RDPLINUX_DEFCONFIG: rdplinux_workstation_x86_64_defconfig
+      RDPLINUX_IMAGE_FLAVOR: rdplinux-workstation
       RDPLINUX_RDP_SERVER: ${{ secrets.RDPLINUX_RDP_SERVER }}
       RDPLINUX_RDP_USERNAME: ${{ secrets.RDPLINUX_RDP_USERNAME }}
 
@@ -44,7 +47,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .build/dl
-          key: rdplinux-dl-${{ hashFiles('.buildroot-version', 'buildroot-external/configs/rdplinux_x86_64_defconfig') }}
+          key: rdplinux-dl-${{ hashFiles('.buildroot-version', 'buildroot-external/configs/rdplinux_x86_64_defconfig', 'buildroot-external/configs/rdplinux_workstation_x86_64_defconfig') }}
           restore-keys: |
             rdplinux-dl-
 
@@ -61,7 +64,7 @@ jobs:
           sh -n scripts/*.sh
           python3 -m py_compile scripts/qemu-smoke.py
           sh -n buildroot-external/board/rdplinux/post-build.sh
-          for f in buildroot-external/board/rdplinux/rootfs_overlay/usr/bin/*                    buildroot-external/board/rdplinux/rootfs_overlay/etc/init.d/S99rdplinux; do
+          for f in buildroot-external/board/rdplinux/rootfs_overlay/usr/bin/* buildroot-external/board/rdplinux/rootfs_overlay/etc/init.d/S*; do
             sh -n "$f"
           done
 
@@ -71,8 +74,14 @@ jobs:
       - name: Build image
         run: ./scripts/build.sh build
 
-      - name: Boot image in QEMU
-        run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke --timeout 240 --mcopy /usr/bin/mcopy
+      - name: Boot RDP mode in QEMU
+        run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/rdp --mode rdp --timeout 240 --memory 768 --mcopy /usr/bin/mcopy
+
+      - name: Boot web kiosk mode in QEMU
+        run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/web --mode web --timeout 240 --memory 1536 --mcopy /usr/bin/mcopy
+
+      - name: Boot terminal mode in QEMU
+        run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/terminal --mode terminal --timeout 120 --memory 512 --mcopy /usr/bin/mcopy
 
       - name: Upload QEMU smoke test logs
         if: always()
@@ -98,7 +107,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rdplinux-${{ steps.version.outputs.version }}-x86_64-bios
+          name: rdplinux-workstation-${{ steps.version.outputs.version }}-x86_64-bios
           path: dist/*
           compression-level: 0
 
