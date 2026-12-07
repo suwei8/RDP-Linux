@@ -43,6 +43,8 @@ while true; do
     echo ''
     echo "Starting web kiosk: $WEB_KIOSK_URL"
 
+    /usr/bin/rdplinux-xorg-config
+
     rm -f /tmp/rdplinux-browser-xinit.status /tmp/rdplinux-browser-xinit.log
     if [ -c /dev/ttyS0 ]; then
         {

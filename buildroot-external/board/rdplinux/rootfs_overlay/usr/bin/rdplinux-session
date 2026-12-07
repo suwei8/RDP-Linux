@@ -99,6 +99,8 @@ EOF
     log "Starting RDP connection to $RDP_SERVER ..."
     log 'The session restarts automatically if the connection exits.'
 
+    /usr/bin/rdplinux-xorg-config
+
     rm -f /tmp/rdplinux-xinit.status /tmp/rdplinux-xinit.log
     if [ -c /dev/ttyS0 ]; then
         {

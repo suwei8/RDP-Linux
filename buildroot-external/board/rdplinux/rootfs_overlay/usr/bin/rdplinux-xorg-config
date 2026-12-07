@@ -1,0 +1,47 @@
+#!/bin/sh
+# Generate a minimal explicit Xorg configuration. Automatic KMS/udev probing is
+# unreliable in the minimal non-systemd kiosk environment, so select the DRM
+# modesetting driver when a kernel DRM device exists and fall back to fbdev.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+driver=fbdev
+if [ -e /dev/dri/card0 ] && { [ -e /usr/lib/xorg/modules/drivers/modesetting_drv.so ] || [ -e /usr/lib/xorg/modules/modesetting_drv.so ]; }; then
+    driver=modesetting
+fi
+
+mkdir -p /etc/X11
+{
+    cat <<EOF_CONF
+Section "ServerLayout"
+    Identifier "rdplinux-layout"
+    Screen 0 "rdplinux-screen"
+EndSection
+
+Section "Device"
+    Identifier "rdplinux-device"
+    Driver "$driver"
+EOF_CONF
+    if [ "$driver" = "fbdev" ]; then
+        printf '%s\n' '    Option "fbdev" "/dev/fb0"'
+    fi
+    cat <<'EOF_CONF'
+EndSection
+
+Section "Monitor"
+    Identifier "rdplinux-monitor"
+EndSection
+
+Section "Screen"
+    Identifier "rdplinux-screen"
+    Device "rdplinux-device"
+    Monitor "rdplinux-monitor"
+    DefaultDepth 24
+    SubSection "Display"
+        Depth 24
+    EndSubSection
+EndSection
+EOF_CONF
+} > /etc/X11/xorg.conf.tmp
+mv /etc/X11/xorg.conf.tmp /etc/X11/xorg.conf
+printf 'Using Xorg video driver: %s\n' "$driver"
