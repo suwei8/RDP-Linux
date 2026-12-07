@@ -119,5 +119,9 @@ EOF
     log "RDP session exited with status $status."
     log 'Recent xinit output:'
     [ -r /tmp/rdplinux-xinit.log ] && tail -n 20 /tmp/rdplinux-xinit.log 2>/dev/null || true
+    if [ -r /var/log/Xorg.0.log ]; then
+        echo 'Xorg log tail:'
+        tail -n 80 /var/log/Xorg.0.log 2>/dev/null || true
+    fi
     wait_for_enter
 done

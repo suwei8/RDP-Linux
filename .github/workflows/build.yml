@@ -75,12 +75,18 @@ jobs:
         run: ./scripts/build.sh build
 
       - name: Boot RDP mode in QEMU
+        id: qemu-rdp
+        continue-on-error: true
         run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/rdp --mode rdp --timeout 240 --memory 768 --mcopy /usr/bin/mcopy
 
       - name: Boot web kiosk mode in QEMU
+        id: qemu-web
+        continue-on-error: true
         run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/web --mode web --timeout 240 --memory 1536 --mcopy /usr/bin/mcopy
 
       - name: Boot terminal mode in QEMU
+        id: qemu-terminal
+        continue-on-error: true
         run: python3 scripts/qemu-smoke.py .build/output/images/disk.img .build/qemu-smoke/terminal --mode terminal --timeout 120 --memory 512 --mcopy /usr/bin/mcopy
 
       - name: Upload QEMU smoke test logs
@@ -89,6 +95,16 @@ jobs:
         with:
           name: rdplinux-qemu-smoke-${{ github.sha }}
           path: .build/qemu-smoke/*
+
+      - name: Check QEMU smoke test results
+        if: always()
+        run: |
+          echo "rdp=${{ steps.qemu-rdp.outcome }}"
+          echo "web=${{ steps.qemu-web.outcome }}"
+          echo "terminal=${{ steps.qemu-terminal.outcome }}"
+          test "${{ steps.qemu-rdp.outcome }}" = success
+          test "${{ steps.qemu-web.outcome }}" = success
+          test "${{ steps.qemu-terminal.outcome }}" = success
 
       - name: Resolve release version
         id: version

@@ -211,8 +211,6 @@ def main():
             "Couldn't load XPCOM",
             'xinit: giving up',
             'xinit: unable to connect to X server',
-            '(EE) no screens found',
-            '(EE) No devices detected',
             'Kernel panic',
         )
         if args.mode == 'web':

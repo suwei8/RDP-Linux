@@ -62,5 +62,9 @@ while true; do
     echo "Browser session exited with status $status."
     echo 'Recent browser output:'
     [ -r /tmp/rdplinux-browser-xinit.log ] && tail -n 20 /tmp/rdplinux-browser-xinit.log 2>/dev/null || true
+    if [ -r /var/log/Xorg.0.log ]; then
+        echo 'Xorg log tail:'
+        tail -n 80 /var/log/Xorg.0.log 2>/dev/null || true
+    fi
     wait_for_enter
 done
