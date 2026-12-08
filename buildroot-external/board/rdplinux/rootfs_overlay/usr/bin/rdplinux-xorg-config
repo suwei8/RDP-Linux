@@ -44,6 +44,15 @@ Section "Module"
 EndSection
 
 EOF_MODULE
+    elif [ "$driver" = "intel" ]; then
+        cat <<'EOF_MODULE'
+Section "Module"
+    Load "int10"
+    Load "vgahw"
+    Load "shadowfb"
+EndSection
+
+EOF_MODULE
     fi
     cat <<EOF_CONF
 Section "ServerLayout"
@@ -55,7 +64,7 @@ Section "Device"
     Identifier "rdplinux-device"
     Driver "$driver"
 EOF_CONF
-    if [ "$driver" = "modesetting" ] && [ -n "$busid" ]; then
+    if { [ "$driver" = "modesetting" ] || [ "$driver" = "intel" ]; } && [ -n "$busid" ]; then
         printf '    BusID "%s"\n' "$busid"
     fi
     if [ "$driver" = "fbdev" ]; then
