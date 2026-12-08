@@ -211,6 +211,8 @@ def main():
             "Couldn't load XPCOM",
             'xinit: giving up',
             'xinit: unable to connect to X server',
+            '(EE) no screens found',
+            '(EE) No devices detected',
             'Kernel panic',
         )
         if args.mode == 'web':
@@ -224,7 +226,7 @@ def main():
             startup_description = 'workstation reached terminal mode'
             hold_seconds = 5
         else:
-            startup_pattern = 'Starting RDP connection to 127.0.0.1:1'
+            startup_pattern = 'Starting FreeRDP X11 client'
             exit_pattern = 'RDP session exited with status'
             startup_description = 'kiosk reached xinit/FreeRDP startup'
             hold_seconds = 20

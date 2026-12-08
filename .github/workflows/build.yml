@@ -51,8 +51,8 @@ jobs:
           restore-keys: |
             rdplinux-dl-
 
-      - name: Cache Buildroot ccache
-        uses: actions/cache@v4
+      - name: Restore Buildroot ccache
+        uses: actions/cache/restore@v4
         with:
           path: ~/.buildroot-ccache
           key: rdplinux-ccache-${{ runner.os }}-${{ github.sha }}
@@ -73,6 +73,34 @@ jobs:
 
       - name: Build image
         run: ./scripts/build.sh build
+
+      - name: Save Buildroot ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.buildroot-ccache
+          key: rdplinux-ccache-${{ runner.os }}-${{ github.sha }}
+
+      - name: Resolve release version
+        id: version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Package image
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: ./scripts/package-release.sh
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rdplinux-workstation-${{ steps.version.outputs.version }}-x86_64-bios
+          path: dist/*
+          compression-level: 0
 
       - name: Boot RDP mode in QEMU
         id: qemu-rdp
@@ -105,27 +133,6 @@ jobs:
           test "${{ steps.qemu-rdp.outcome }}" = success
           test "${{ steps.qemu-web.outcome }}" = success
           test "${{ steps.qemu-terminal.outcome }}" = success
-
-      - name: Resolve release version
-        id: version
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Package image
-        env:
-          RELEASE_VERSION: ${{ steps.version.outputs.version }}
-        run: ./scripts/package-release.sh
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: rdplinux-workstation-${{ steps.version.outputs.version }}-x86_64-bios
-          path: dist/*
-          compression-level: 0
 
       - name: Publish GitHub Release
         if: github.ref_type == 'tag'

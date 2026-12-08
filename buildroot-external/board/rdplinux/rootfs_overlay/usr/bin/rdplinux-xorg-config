@@ -6,8 +6,32 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
 driver=fbdev
-if [ -e /dev/dri/card0 ] && { [ -e /usr/lib/xorg/modules/drivers/modesetting_drv.so ] || [ -e /usr/lib/xorg/modules/modesetting_drv.so ]; }; then
-    driver=modesetting
+kernel_driver=""
+busid=""
+
+if [ -e /dev/dri/card0 ]; then
+    if [ -L /sys/class/drm/card0/device/driver ]; then
+        kernel_driver=$(basename "$(readlink /sys/class/drm/card0/device/driver)" 2>/dev/null)
+    fi
+
+    pci=$(awk -F= '$1 == "PCI_SLOT_NAME" { print $2 }' /sys/class/drm/card0/device/uevent 2>/dev/null)
+    case "$pci" in
+        *:*:*.*)
+            without_domain=${pci#*:}
+            bus_hex=${without_domain%%:*}
+            dev_func=${without_domain#*:}
+            dev_hex=${dev_func%%.*}
+            func_hex=${dev_func#*.}
+            bus=$((0x$bus_hex))
+            dev=$((0x$dev_hex))
+            func=$((0x$func_hex))
+            busid="PCI:$bus:$dev:$func"
+            ;;
+    esac
+
+    if [ "$kernel_driver" != "bochs" ] && { [ -e /usr/lib/xorg/modules/drivers/modesetting_drv.so ] || [ -e /usr/lib/xorg/modules/modesetting_drv.so ]; }; then
+        driver=modesetting
+    fi
 fi
 
 mkdir -p /etc/X11
@@ -22,6 +46,9 @@ Section "Device"
     Identifier "rdplinux-device"
     Driver "$driver"
 EOF_CONF
+    if [ "$driver" = "modesetting" ] && [ -n "$busid" ]; then
+        printf '    BusID "%s"\n' "$busid"
+    fi
     if [ "$driver" = "fbdev" ]; then
         printf '%s\n' '    Option "fbdev" "/dev/fb0"'
     fi
@@ -44,4 +71,7 @@ EndSection
 EOF_CONF
 } > /etc/X11/xorg.conf.tmp
 mv /etc/X11/xorg.conf.tmp /etc/X11/xorg.conf
-printf 'Using Xorg video driver: %s\n' "$driver"
+printf 'Using Xorg video driver: %s' "$driver"
+[ -n "$busid" ] && printf ' at %s' "$busid"
+[ -n "$kernel_driver" ] && printf ' (kernel: %s)' "$kernel_driver"
+printf '\n'

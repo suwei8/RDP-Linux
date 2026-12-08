@@ -34,6 +34,8 @@ else
 fi
 
 CERT_MODE=${RDP_CERT_MODE:-tofu}
+
+echo "Starting FreeRDP X11 client: $CLIENT"
 NETWORK_TYPE=${RDP_NETWORK_TYPE:-auto}
 
 set -- "/v:$RDP_SERVER" "/cert:$CERT_MODE" "/network:$NETWORK_TYPE" "/f"
