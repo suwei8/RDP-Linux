@@ -155,7 +155,10 @@ def main():
     outdir = os.path.abspath(args.outdir)
     os.makedirs(outdir, exist_ok=True)
     test_image = os.path.join(outdir, 'test-disk.img')
-    shutil.copyfile(source, test_image)
+    try:
+        subprocess.run(['cp', '--reflink=auto', '--sparse=always', source, test_image], check=True)
+    except (OSError, subprocess.CalledProcessError):
+        shutil.copyfile(source, test_image)
 
     if not args.no_test_config:
         inject_test_config(test_image, args.mcopy, args.mode)
