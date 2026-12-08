@@ -30,7 +30,8 @@ install_devin() {
     echo "Devin CLI $DEVIN_VERSION is not installed yet."
     echo 'Downloading the official x86_64 build; this happens only once per USB image...'
 
-    tmp=/tmp/devin-install
+    mkdir -p "$DEVIN_ROOT"
+    tmp=$DEVIN_ROOT/.install-$DEVIN_VERSION
     archive=$tmp/devin.tar.gz
     rm -rf "$tmp"
     mkdir -p "$tmp"
@@ -49,7 +50,6 @@ install_devin() {
 
     mkdir -p "$tmp/extract"
     tar xzf "$archive" -C "$tmp/extract" || return 1
-    mkdir -p "$DEVIN_ROOT"
     rm -rf "$DEVIN_DIR.new" "$DEVIN_DIR"
     mv "$tmp/extract" "$DEVIN_DIR.new"
     mv "$DEVIN_DIR.new" "$DEVIN_DIR"

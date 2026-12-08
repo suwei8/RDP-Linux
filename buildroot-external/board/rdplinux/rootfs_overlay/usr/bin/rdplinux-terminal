@@ -18,6 +18,9 @@ RDP-Linux terminal / maintenance
 
 EOF_TERMINAL
 
+ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+ip link set lo up 2>/dev/null || true
+
 if [ "$TERMINAL_SKIP_NETWORK" != "1" ]; then
     echo 'Configuring network...'
     if ! /usr/bin/rdplinux-network up; then
