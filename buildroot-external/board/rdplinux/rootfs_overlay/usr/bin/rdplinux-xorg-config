@@ -1,7 +1,7 @@
 #!/bin/sh
 # Generate a minimal explicit Xorg configuration. Automatic KMS/udev probing is
-# unreliable in the minimal non-systemd kiosk environment, so select the DRM
-# modesetting driver when a kernel DRM device exists and fall back to fbdev.
+# unreliable in the minimal non-systemd kiosk environment, so select the Intel DDX
+# for the target i915 machine and use the broadly compatible fbdev fallback otherwise.
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 
@@ -29,13 +29,22 @@ if [ -e /dev/dri/card0 ]; then
             ;;
     esac
 
-    if [ "$kernel_driver" != "bochs" ] && { [ -e /usr/lib/xorg/modules/drivers/modesetting_drv.so ] || [ -e /usr/lib/xorg/modules/modesetting_drv.so ]; }; then
-        driver=modesetting
+    if [ "$kernel_driver" = "i915" ] && [ -e /usr/lib/xorg/modules/drivers/intel_drv.so ]; then
+        driver=intel
     fi
 fi
 
 mkdir -p /etc/X11
 {
+    if [ "$driver" = "fbdev" ]; then
+        cat <<'EOF_MODULE'
+Section "Module"
+    Load "fbdevhw"
+    Load "shadow"
+EndSection
+
+EOF_MODULE
+    fi
     cat <<EOF_CONF
 Section "ServerLayout"
     Identifier "rdplinux-layout"
@@ -71,6 +80,15 @@ EndSection
 EOF_CONF
 } > /etc/X11/xorg.conf.tmp
 mv /etc/X11/xorg.conf.tmp /etc/X11/xorg.conf
+printf 'display devices:'
+for dev in /dev/fb* /dev/dri/card*; do
+    [ -e "$dev" ] && printf ' %s' "$dev"
+done
+printf '\n'
+if [ -r /proc/fb ]; then
+    printf '%s\n' 'framebuffer devices:'
+    cat /proc/fb
+fi
 printf 'Using Xorg video driver: %s' "$driver"
 [ -n "$busid" ] && printf ' at %s' "$busid"
 [ -n "$kernel_driver" ] && printf ' (kernel: %s)' "$kernel_driver"
