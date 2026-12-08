@@ -1,0 +1,290 @@
+#!/bin/sh
+# Manage a local sing-box proxy endpoint. Credentials are read only from the
+# writable CONFIG partition or the generated runtime config; nothing is printed.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+RUN_DIR=/run/rdplinux
+PID_FILE=$RUN_DIR/sing-box.pid
+CONFIG_FILE=$RUN_DIR/sing-box.json
+ENV_FILE=$RUN_DIR/proxy.env
+LOG_FILE=/tmp/sing-box.log
+CHECK_LOG=/tmp/sing-box-check.log
+
+load_config() {
+    PROXY_ENABLED=0
+    PROXY_LISTEN=127.0.0.1
+    PROXY_PORT=1080
+    HY2_LINK=""
+    HY2_SERVER=""
+    HY2_PORT=443
+    HY2_PASSWORD=""
+    HY2_SNI=""
+    HY2_INSECURE=0
+    HY2_OBFS_TYPE=""
+    HY2_OBFS_PASSWORD=""
+
+    [ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
+    [ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
+}
+
+url_decode() {
+    # Percent-decode the values normally used in hy2 links. awk is used
+    # because shell printf hex escapes are not portable across /bin/sh variants.
+    printf '%s' "$1" | awk '
+        BEGIN { for (i = 0; i < 16; i++) hex[sprintf("%X", i)] = i }
+        {
+            out = ""
+            for (i = 1; i <= length($0); i++) {
+                c = substr($0, i, 1)
+                if (c == "%" && i + 2 <= length($0)) {
+                    h = substr($0, i + 1, 2)
+                    if (h ~ /^[0-9A-Fa-f][0-9A-Fa-f]$/) {
+                        v = hex[toupper(substr(h, 1, 1))] * 16 + hex[toupper(substr(h, 2, 1))]
+                        out = out sprintf("%c", v)
+                        i += 2
+                    } else {
+                        out = out c
+                    }
+                } else {
+                    out = out c
+                }
+            }
+            printf "%s", out
+        }'
+}
+
+query_param() {
+    key=$1
+    query=$2
+    printf '%s\n' "$query" | tr '&' '\n' | sed -n "s/^$key=//p" | head -n 1
+}
+
+parse_hy2_link() {
+    case $HY2_LINK in
+        hysteria2://*|hy2://*) ;;
+        *) return 1 ;;
+    esac
+
+    rest=${HY2_LINK#*://}
+    rest=${rest%%#*}
+    authority=${rest%%[/?]*}
+    query=""
+    case $rest in
+        *\?*) query=${rest#*\?} ;;
+    esac
+
+    userinfo=""
+    hostport=$authority
+    case $authority in
+        *@*)
+            userinfo=${authority%@*}
+            hostport=${authority#*@}
+            ;;
+    esac
+
+    host=$hostport
+    port=""
+    case $hostport in
+        *:*)
+            host=${hostport%%:*}
+            port=${hostport##*:}
+            ;;
+    esac
+
+    [ -z "$HY2_SERVER" ] && HY2_SERVER=$(url_decode "$host")
+    if [ -n "$port" ] && [ "$HY2_PORT" = "443" ]; then
+        HY2_PORT=$port
+    fi
+    [ -z "$HY2_PASSWORD" ] && HY2_PASSWORD=$(url_decode "$userinfo")
+
+    if [ -z "$HY2_SNI" ]; then
+        value=$(query_param sni "$query")
+        [ -z "$value" ] && value=$(query_param peer "$query")
+        HY2_SNI=$(url_decode "$value")
+    fi
+    if [ -z "$HY2_OBFS_TYPE" ]; then
+        HY2_OBFS_TYPE=$(url_decode "$(query_param obfs "$query")")
+    fi
+    if [ -z "$HY2_OBFS_PASSWORD" ]; then
+        HY2_OBFS_PASSWORD=$(url_decode "$(query_param obfs-password "$query")")
+    fi
+    value=$(query_param insecure "$query")
+    case $value in
+        1|true|TRUE|yes) HY2_INSECURE=1 ;;
+    esac
+}
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+}
+
+write_config() {
+    mkdir -p "$RUN_DIR"
+    chmod 700 "$RUN_DIR" 2>/dev/null || true
+
+    if [ -r /config/sing-box.json ]; then
+        cp /config/sing-box.json "$CONFIG_FILE"
+        chmod 600 "$CONFIG_FILE" 2>/dev/null || true
+        return 0
+    fi
+
+    parse_hy2_link 2>/dev/null || true
+
+    if [ -z "$HY2_SERVER" ] || [ -z "$HY2_PASSWORD" ]; then
+        echo 'Proxy is enabled but HY2_SERVER/HY2_PASSWORD or HY2_LINK is incomplete.' >&2
+        return 1
+    fi
+    case $HY2_PORT in
+        ''|*[!0-9]*)
+            echo 'HY2_PORT must be numeric.' >&2
+            return 1
+            ;;
+    esac
+    case $PROXY_PORT in
+        ''|*[!0-9]*)
+            echo 'PROXY_PORT must be numeric.' >&2
+            return 1
+            ;;
+    esac
+
+    [ -n "$HY2_SNI" ] || HY2_SNI=$HY2_SERVER
+
+    server_json=$(json_escape "$HY2_SERVER")
+    password_json=$(json_escape "$HY2_PASSWORD")
+    sni_json=$(json_escape "$HY2_SNI")
+    listen_json=$(json_escape "$PROXY_LISTEN")
+    insecure_json=false
+    [ "$HY2_INSECURE" = "1" ] && insecure_json=true
+
+    obfs_block=""
+    if [ -n "$HY2_OBFS_TYPE" ]; then
+        obfs_type_json=$(json_escape "$HY2_OBFS_TYPE")
+        obfs_password_json=$(json_escape "$HY2_OBFS_PASSWORD")
+        obfs_block="    \"obfs\": { \"type\": \"$obfs_type_json\", \"password\": \"$obfs_password_json\" },"
+    fi
+
+    umask 077
+    cat > "$CONFIG_FILE" <<EOF_CONFIG
+{
+  "log": { "level": "warn" },
+  "inbounds": [
+    {
+      "type": "mixed",
+      "tag": "mixed-in",
+      "listen": "$listen_json",
+      "listen_port": $PROXY_PORT
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "hysteria2",
+      "tag": "hy2-out",
+      "server": "$server_json",
+      "server_port": $HY2_PORT,
+      "password": "$password_json",
+$obfs_block
+      "tls": {
+        "enabled": true,
+        "server_name": "$sni_json",
+        "insecure": $insecure_json
+      }
+    },
+    { "type": "direct", "tag": "direct" }
+  ],
+  "route": { "final": "hy2-out" }
+}
+EOF_CONFIG
+}
+
+write_env_file() {
+    mkdir -p "$RUN_DIR"
+    umask 077
+    cat > "$ENV_FILE" <<EOF_ENV
+export HTTP_PROXY="http://$PROXY_LISTEN:$PROXY_PORT"
+export HTTPS_PROXY="http://$PROXY_LISTEN:$PROXY_PORT"
+export ALL_PROXY="socks5://$PROXY_LISTEN:$PROXY_PORT"
+export NO_PROXY="localhost,127.0.0.1"
+export http_proxy="http://$PROXY_LISTEN:$PROXY_PORT"
+export https_proxy="http://$PROXY_LISTEN:$PROXY_PORT"
+export all_proxy="socks5://$PROXY_LISTEN:$PROXY_PORT"
+export no_proxy="localhost,127.0.0.1"
+EOF_ENV
+}
+
+running() {
+    [ -r "$PID_FILE" ] || return 1
+    pid=$(cat "$PID_FILE" 2>/dev/null)
+    case $pid in
+        ''|*[!0-9]*) return 1 ;;
+    esac
+    kill -0 "$pid" 2>/dev/null
+}
+
+start() {
+    load_config
+    if [ "$PROXY_ENABLED" != "1" ]; then
+        return 0
+    fi
+    if running; then
+        write_env_file
+        return 0
+    fi
+
+    if ! write_config; then
+        return 1
+    fi
+
+    ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+    ip link set lo up 2>/dev/null || true
+
+    if ! sing-box check -c "$CONFIG_FILE" >"$CHECK_LOG" 2>&1; then
+        echo 'sing-box configuration check failed; inspect /tmp/sing-box-check.log in a maintenance shell.' >&2
+        return 1
+    fi
+
+    rm -f "$PID_FILE"
+    sing-box run -c "$CONFIG_FILE" </dev/null >"$LOG_FILE" 2>&1 &
+    pid=$!
+    printf '%s\n' "$pid" > "$PID_FILE"
+    sleep 1
+
+    if ! running; then
+        rm -f "$PID_FILE"
+        echo 'sing-box exited during startup; inspect /tmp/sing-box.log in a maintenance shell.' >&2
+        return 1
+    fi
+
+    write_env_file
+    echo "Local proxy listening on $PROXY_LISTEN:$PROXY_PORT"
+}
+
+stop() {
+    if running; then
+        kill "$(cat "$PID_FILE")" 2>/dev/null || true
+        sleep 1
+    fi
+    rm -f "$PID_FILE" "$ENV_FILE"
+}
+
+status() {
+    load_config
+    if running; then
+        echo "proxy running on $PROXY_LISTEN:$PROXY_PORT"
+        return 0
+    fi
+    echo 'proxy not running'
+    return 1
+}
+
+case ${1:-start} in
+    start) start ;;
+    stop) stop ;;
+    restart) stop; start ;;
+    status) status ;;
+    *)
+        echo "Usage: $0 [start|stop|restart|status]" >&2
+        exit 1
+        ;;
+esac

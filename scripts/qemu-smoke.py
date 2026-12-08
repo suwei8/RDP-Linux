@@ -221,7 +221,7 @@ def main():
             startup_description = 'workstation reached xinit/Firefox startup'
             hold_seconds = 30
         elif args.mode == 'terminal':
-            startup_pattern = 'Entering maintenance shell'
+            startup_pattern = 'Useful commands:'
             exit_pattern = '__terminal_mode_has_no_exit_marker__'
             startup_description = 'workstation reached terminal mode'
             hold_seconds = 5

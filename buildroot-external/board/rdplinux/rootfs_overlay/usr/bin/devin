@@ -1,0 +1,68 @@
+#!/bin/sh
+# Install and run the official Devin CLI build on first use. The binary is
+# downloaded at runtime instead of redistributed inside the public image.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+DEVIN_VERSION=3000.16.16
+DEVIN_SHA256=1cb9f1395caa1b430154fd8c9420d1f174d5b6a4fa211f472a4bfe957bc84c45
+DEVIN_URL="https://static.devin.ai/cli/$DEVIN_VERSION/devin-$DEVIN_VERSION-x86_64-unknown-linux.tar.gz"
+DEVIN_ROOT=/opt/devin
+DEVIN_DIR="$DEVIN_ROOT/$DEVIN_VERSION"
+DEVIN_BIN="$DEVIN_DIR/bin/devin"
+
+install_devin() {
+    if [ ! -d /run/rdplinux ]; then
+        mkdir -p /run/rdplinux 2>/dev/null || true
+    fi
+    lock=/run/rdplinux/devin-install.lock
+    while ! mkdir "$lock" 2>/dev/null; do
+        sleep 1
+    done
+    trap 'rmdir "$lock" 2>/dev/null || true' EXIT HUP INT TERM
+
+    if [ -x "$DEVIN_BIN" ]; then
+        rmdir "$lock" 2>/dev/null || true
+        trap - EXIT HUP INT TERM
+        return 0
+    fi
+
+    echo "Devin CLI $DEVIN_VERSION is not installed yet."
+    echo 'Downloading the official x86_64 build; this happens only once per USB image...'
+
+    tmp=/tmp/devin-install
+    archive=$tmp/devin.tar.gz
+    rm -rf "$tmp"
+    mkdir -p "$tmp"
+
+    if command -v curl >/dev/null 2>&1; then
+        curl -fL --retry 2 -o "$archive" "$DEVIN_URL" || return 1
+    else
+        wget -O "$archive" "$DEVIN_URL" || return 1
+    fi
+
+    actual=$(sha256sum "$archive" 2>/dev/null | awk '{print $1}')
+    if [ "$actual" != "$DEVIN_SHA256" ]; then
+        echo 'Devin CLI download checksum mismatch.' >&2
+        return 1
+    fi
+
+    mkdir -p "$tmp/extract"
+    tar xzf "$archive" -C "$tmp/extract" || return 1
+    mkdir -p "$DEVIN_ROOT"
+    rm -rf "$DEVIN_DIR.new" "$DEVIN_DIR"
+    mv "$tmp/extract" "$DEVIN_DIR.new"
+    mv "$DEVIN_DIR.new" "$DEVIN_DIR"
+    rm -rf "$tmp"
+    rmdir "$lock" 2>/dev/null || true
+    trap - EXIT HUP INT TERM
+}
+
+if [ ! -x "$DEVIN_BIN" ]; then
+    if ! install_devin; then
+        echo 'Devin CLI installation failed. Check the network connection and try again.' >&2
+        exit 1
+    fi
+fi
+
+exec "$DEVIN_BIN" "$@"

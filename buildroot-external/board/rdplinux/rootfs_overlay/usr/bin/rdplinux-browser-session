@@ -6,9 +6,13 @@ load_config() {
     WEB_KIOSK_URL=https://k2-lot.hhwpxh.com
     WIFI_SSID=""
     WIFI_PSK=""
+    PROXY_ENABLED=0
+    PROXY_LISTEN=127.0.0.1
+    PROXY_PORT=1080
     [ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
     [ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
     export WEB_KIOSK_URL WIFI_SSID WIFI_PSK
+    export PROXY_ENABLED PROXY_LISTEN PROXY_PORT
 }
 
 wait_for_enter() {
@@ -38,6 +42,13 @@ while true; do
 
     if command -v ntpd >/dev/null 2>&1; then
         ntpd -q -p pool.ntp.org >/dev/null 2>&1 || true
+    fi
+
+    if [ "$PROXY_ENABLED" = "1" ]; then
+        echo 'Starting local proxy...'
+        if ! /usr/bin/rdplinux-proxy start; then
+            echo 'Warning: proxy startup failed. Check HY2_* settings on the CONFIG partition.'
+        fi
     fi
 
     echo ''

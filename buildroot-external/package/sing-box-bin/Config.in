@@ -1,0 +1,6 @@
+config BR2_PACKAGE_SING_BOX_BIN
+	bool "sing-box-bin"
+	depends on BR2_x86_64
+	help
+	  Official statically linked sing-box binary used for Hysteria2
+	  and other user-supplied proxy configurations.

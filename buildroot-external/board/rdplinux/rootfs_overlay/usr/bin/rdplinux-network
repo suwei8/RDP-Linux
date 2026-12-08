@@ -69,6 +69,9 @@ EOF
 up() {
     stop_all
 
+    ip addr add 127.0.0.1/8 dev lo 2>/dev/null || true
+    ip link set lo up 2>/dev/null || true
+
     ETH=$(first_ethernet 2>/dev/null || true)
     if [ -n "$ETH" ]; then
         ip link set "$ETH" up 2>/dev/null || true

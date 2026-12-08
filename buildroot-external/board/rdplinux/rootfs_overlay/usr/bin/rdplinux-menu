@@ -33,8 +33,7 @@ MENU
             /usr/bin/rdplinux-browser-session
             ;;
         3|sh|shell|terminal)
-            printf '\nEntering maintenance shell. Type exit to return to this menu.\n\n'
-            /bin/sh
+            /usr/bin/rdplinux-terminal
             ;;
         *)
             printf '\nUnknown selection: %s\n' "$choice"

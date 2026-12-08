@@ -9,6 +9,10 @@ output/
 secrets/
 wpa_supplicant.conf
 
+# Python cache
+__pycache__/
+*.pyc
+
 # Editor/OS noise
 *~
 *.swp

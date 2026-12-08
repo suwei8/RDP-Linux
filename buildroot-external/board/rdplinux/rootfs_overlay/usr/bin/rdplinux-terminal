@@ -1,0 +1,55 @@
+#!/bin/sh
+# Maintenance and development terminal. It deliberately stays outside the
+# graphical session so the browser/RDP kiosk remains small and predictable.
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+/usr/bin/rdplinux-mount-config 2>/dev/null || true
+
+PROXY_ENABLED=0
+TERMINAL_SKIP_NETWORK=0
+[ -r /etc/rdplinux/defaults.conf ] && . /etc/rdplinux/defaults.conf
+[ -r /config/rdplinux.conf ] && . /config/rdplinux.conf
+
+clear 2>/dev/null || true
+cat <<'EOF_TERMINAL'
+RDP-Linux terminal / maintenance
+
+EOF_TERMINAL
+
+if [ "$TERMINAL_SKIP_NETWORK" != "1" ]; then
+    echo 'Configuring network...'
+    if ! /usr/bin/rdplinux-network up; then
+        echo 'Warning: network setup failed. You can still use the local shell.'
+    fi
+fi
+
+if [ "$PROXY_ENABLED" = "1" ]; then
+    echo 'Starting local proxy...'
+    if ! /usr/bin/rdplinux-proxy start; then
+        echo 'Warning: proxy startup failed. Check HY2_* settings on the CONFIG partition.'
+    fi
+fi
+
+if [ -r /run/rdplinux/proxy.env ]; then
+    . /run/rdplinux/proxy.env
+    echo 'Proxy environment is configured for this shell.'
+fi
+
+cat <<'EOF_TERMINAL'
+
+Useful commands:
+  devin                 start Devin CLI; first run downloads the official binary
+  rdplinux-proxy status show local proxy state
+  exit                  return to the mode menu
+
+For headless Devin login use:
+  devin auth login --force-manual-token-flow
+
+EOF_TERMINAL
+
+if command -v bash >/dev/null 2>&1; then
+    exec bash --login
+fi
+exec /bin/sh

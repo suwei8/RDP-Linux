@@ -1,2 +1,3 @@
 source "$BR2_EXTERNAL_RDPLINUX_PATH/package/freerdp3/Config.in"
 source "$BR2_EXTERNAL_RDPLINUX_PATH/package/firefox-bin/Config.in"
+source "$BR2_EXTERNAL_RDPLINUX_PATH/package/sing-box-bin/Config.in"

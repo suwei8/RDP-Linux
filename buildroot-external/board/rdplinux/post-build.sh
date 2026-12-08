@@ -47,6 +47,27 @@ RDP_EXTRA_ARGS=
 WIFI_SSID=
 WIFI_PSK=
 
+# Optional local proxy. Keep disabled until a real Hysteria2 node is configured.
+# Either paste a hy2:// or hysteria2:// share link in HY2_LINK, or fill the
+# individual HY2_* fields. Keep the quotes when editing values because this is
+# a shell-style configuration file. Values here are plaintext on this partition.
+PROXY_ENABLED=0
+PROXY_LISTEN=127.0.0.1
+PROXY_PORT=1080
+HY2_LINK=""
+HY2_SERVER=""
+HY2_PORT=443
+HY2_PASSWORD=""
+HY2_SNI=""
+HY2_INSECURE=0
+HY2_OBFS_TYPE=""
+HY2_OBFS_PASSWORD=""
+
+# Advanced users may alternatively copy a complete sing-box.json to this
+# partition. It takes precedence over the HY2_* settings above.
+# Set TERMINAL_SKIP_NETWORK=1 if the maintenance terminal should not retry DHCP.
+TERMINAL_SKIP_NETWORK=0
+
 # Optional insecure unattended mode. If RDP_PASSWORD is present here it is
 # plaintext and readable by anyone who can read this partition.
 RDP_PASSWORD=
